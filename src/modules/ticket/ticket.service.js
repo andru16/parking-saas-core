@@ -424,10 +424,8 @@ export class TicketService {
 
   async #computeExitAmounts(organizationId, ticket) {
     const exitAt = new Date();
-    const durationMinutes = Math.max(
-      0,
-      Math.floor((exitAt.getTime() - ticket.entryAt.getTime()) / 60_000),
-    );
+    const elapsedMs = Math.max(0, exitAt.getTime() - ticket.entryAt.getTime());
+    const durationMinutes = Math.max(0, Math.floor(elapsedMs / 60_000));
 
     const activeMembership = await parkingMembershipQueryService.findActiveForVehicle(
       organizationId,
@@ -456,6 +454,7 @@ export class TicketService {
         ticket.rateSnapshot,
         durationMinutes,
         graceMinutes,
+        elapsedMs,
       );
       total = result.total;
       calculationBreakdown = result.breakdown;

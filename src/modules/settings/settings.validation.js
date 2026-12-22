@@ -133,6 +133,8 @@ export const membershipsValidation = [
   body('plans').isArray(),
   body('plans.*.name').trim().notEmpty(),
   body('plans.*.durationDays').isInt({ min: 1 }),
+  body('plans.*.vehicleCategoryId').optional({ nullable: true }).isMongoId(),
+  body('plans.*.price').optional().isFloat({ min: 0 }),
 ];
 
 export const usersValidation = [

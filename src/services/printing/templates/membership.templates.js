@@ -1,7 +1,4 @@
-import {
-  PRINT_DOCUMENT_TYPES,
-  PRINT_RESOURCE_TYPES,
-} from '../constants.js';
+import { PRINT_DOCUMENT_TYPES, PRINT_RESOURCE_TYPES } from '../constants.js';
 import {
   buildCodes,
   buildHeader,
@@ -13,26 +10,66 @@ import {
 } from './documentHelpers.js';
 
 function membershipNumber(id) {
-  return `MEM-${String(id ?? '').slice(-8).toUpperCase()}`;
+  return `MEM-${String(id ?? '')
+    .slice(-8)
+    .toUpperCase()}`;
+}
+
+function groupVehicles(membership) {
+  if (Array.isArray(membership.groupVehicles) && membership.groupVehicles.length > 0) {
+    return membership.groupVehicles;
+  }
+  return [
+    {
+      plate: membership.vehicleId?.plate ?? '—',
+      amount: membership.amount,
+      parkingMembershipId: membership._id,
+    },
+  ];
 }
 
 function baseMembershipLines(membership, locale) {
-  const plate = membership.vehicleId?.plate ?? '—';
   const memberName = membership.memberId?.name ?? '—';
+  const vehicles = groupVehicles(membership);
+  const isMulti = vehicles.length > 1;
+  const totalAmount = vehicles.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
 
-  return [
+  const lines = [
     { label: 'Comprobante', value: membershipNumber(membership._id), emphasis: true },
     { label: 'Plan', value: membership.name || 'Membresía' },
     { label: 'Miembro', value: memberName },
-    { label: 'Placa', value: plate, emphasis: true },
+  ];
+
+  if (isMulti) {
+    vehicles.forEach((vehicle, index) => {
+      lines.push({
+        label: `Vehículo ${index + 1}`,
+        value: `${vehicle.plate ?? '—'}  ${formatMoney(vehicle.amount, locale.currency)}`,
+        emphasis: true,
+      });
+    });
+    lines.push({
+      label: 'Total',
+      value: formatMoney(totalAmount, locale.currency),
+      emphasis: true,
+    });
+  } else {
+    lines.push(
+      { label: 'Placa', value: vehicles[0].plate ?? '—', emphasis: true },
+      {
+        label: 'Valor',
+        value: formatMoney(vehicles[0].amount ?? membership.amount, locale.currency),
+        emphasis: true,
+      },
+    );
+  }
+
+  lines.push(
     { label: 'Inicio', value: formatDate(membership.startDate, locale) },
     { label: 'Vence', value: formatDate(membership.endDate, locale) },
-    {
-      label: 'Valor',
-      value: formatMoney(membership.amount, locale.currency),
-      emphasis: true,
-    },
-  ];
+  );
+
+  return lines;
 }
 
 function buildMembershipDocument({

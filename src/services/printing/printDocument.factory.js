@@ -76,7 +76,7 @@ export class PrintDocumentFactory {
     return renderTemplate(docType, { session, summary, configBundle });
   }
 
-  async buildMembership(organizationId, membershipId, type, operator = null) {
+  async buildMembership(organizationId, membershipId, type, operator = null, { scope } = {}) {
     const membership = await ParkingMembership.findOne({
       _id: membershipId,
       organizationId,
@@ -85,6 +85,30 @@ export class PrintDocumentFactory {
       .lean();
 
     if (!membership) throw new ApiError(404, 'Membresía no encontrada');
+
+    const printGroup = scope !== 'single' && membership.groupId;
+    if (printGroup) {
+      const siblings = await ParkingMembership.find({
+        organizationId,
+        groupId: membership.groupId,
+      })
+        .populate(MEMBERSHIP_POPULATE)
+        .sort({ createdAt: 1 })
+        .lean();
+
+      if (siblings.length > 1) {
+        membership.groupVehicles = siblings.map((item) => ({
+          parkingMembershipId: item._id,
+          vehicleId: item.vehicleId?._id ?? item.vehicleId,
+          plate: item.vehicleId?.plate ?? '—',
+          amount: item.amount,
+        }));
+        membership.amount = membership.groupVehicles.reduce(
+          (sum, item) => sum + (Number(item.amount) || 0),
+          0,
+        );
+      }
+    }
 
     const configBundle = await printSettingsService.getConfig(organizationId);
     return renderTemplate(normalizeDocumentType(type), {

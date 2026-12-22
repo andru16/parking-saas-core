@@ -327,6 +327,15 @@ const settingSchema = new Schema(
               type: Boolean,
               default: true,
             },
+            /**
+             * Categoría de vehículo sugerida para este plan (Carro, Moto, …).
+             * Null = plan general / fallback (compatibilidad con planes existentes).
+             */
+            vehicleCategoryId: {
+              type: Schema.Types.ObjectId,
+              ref: 'VehicleCategory',
+              default: null,
+            },
           },
         ],
         default: [],

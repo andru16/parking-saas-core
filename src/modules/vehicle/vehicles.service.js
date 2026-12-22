@@ -12,11 +12,12 @@ import { vehicleService } from '#services/vehicle/vehicle.service.js';
  * Consulta de vehículos (no CRUD primario — se crean en operaciones).
  */
 export class VehiclesConsultService {
-  async list(organizationId, { search, status, presence, page = 1, limit = 20 } = {}) {
+  async list(organizationId, { search, status, presence, memberId, page = 1, limit = 20 } = {}) {
     const take = Math.min(100, Math.max(1, Number(limit) || 20));
     const skip = (Math.max(1, Number(page) || 1) - 1) * take;
     const match = { organizationId };
     if (status) match.status = status;
+    if (memberId) match.memberId = memberId;
     if (search?.trim()) {
       const s = vehicleService.normalizePlate(search);
       match.$or = [

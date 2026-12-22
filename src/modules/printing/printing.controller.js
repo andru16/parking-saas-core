@@ -88,6 +88,7 @@ export const getMembershipDocument = catchAsync(async (req, res) => {
         firstName: req.auth.firstName,
         lastName: req.auth.lastName,
       },
+      scope: req.query.scope,
     },
   );
   sendSuccess(res, { data: result });

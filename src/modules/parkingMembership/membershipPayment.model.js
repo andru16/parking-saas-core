@@ -28,6 +28,42 @@ const membershipPaymentSchema = new Schema(
       ref: 'ParkingMembership',
       default: null,
     },
+    /** Grupo de membresías (multi-vehículo) al que aplica el pago. */
+    groupId: {
+      type: Schema.Types.ObjectId,
+      default: null,
+    },
+    /**
+     * Desglose por vehículo. Pagos legacy sin `lines` siguen siendo válidos.
+     */
+    lines: {
+      type: [
+        {
+          parkingMembershipId: {
+            type: Schema.Types.ObjectId,
+            ref: 'ParkingMembership',
+            default: null,
+          },
+          vehicleId: {
+            type: Schema.Types.ObjectId,
+            ref: 'Vehicle',
+            default: null,
+          },
+          amount: {
+            type: Number,
+            min: [0, 'El monto de la línea no puede ser negativo'],
+            required: true,
+          },
+          plate: {
+            type: String,
+            trim: true,
+            maxlength: 15,
+            default: null,
+          },
+        },
+      ],
+      default: undefined,
+    },
     amount: {
       type: Number,
       required: true,
@@ -71,6 +107,7 @@ const membershipPaymentSchema = new Schema(
 membershipPaymentSchema.index({ organizationId: 1, paidAt: -1 });
 membershipPaymentSchema.index({ organizationId: 1, memberId: 1, paidAt: -1 });
 membershipPaymentSchema.index({ organizationId: 1, parkingMembershipId: 1 });
+membershipPaymentSchema.index({ organizationId: 1, groupId: 1 });
 
 const MembershipPayment = mongoose.model('MembershipPayment', membershipPaymentSchema);
 
