@@ -310,6 +310,58 @@ export class EmailService {
 </body>
 </html>`;
   }
+
+  /**
+   * Envía el correo de restablecimiento de contraseña.
+   */
+  async sendPasswordResetEmail({
+    to,
+    token,
+    userName,
+    expiresInMinutes = env.passwordResetTokenExpiresMinutes ?? 60,
+  }) {
+    const baseUrl = env.client.url || 'https://parking-saas-client.vercel.app';
+    const resetUrl = `${baseUrl}/restablecer-contrasena?token=${encodeURIComponent(token)}`;
+    const subject = `Restablece tu contraseña — ${env.app.name}`;
+    const html = this.#buildPasswordResetHtml({
+      userName,
+      resetUrl,
+      expiresInMinutes,
+      appName: env.app.name,
+    });
+    const text = [
+      `Hola ${userName || ''},`,
+      '',
+      `Recibimos una solicitud para restablecer tu contraseña en ${env.app.name}.`,
+      `Abre este enlace para crear una nueva contraseña (válido por ${expiresInMinutes} minutos):`,
+      resetUrl,
+      '',
+      'Si no solicitaste este cambio, puedes ignorar este correo de forma segura.',
+    ].join('\n');
+
+    return this.#send({ to, subject, html, text, logLabel: 'password-reset' });
+  }
+
+  #buildPasswordResetHtml({ userName, resetUrl, expiresInMinutes, appName }) {
+    const safeName = userName || 'hola';
+    return `<!DOCTYPE html>
+<html lang="es">
+<body style="font-family:Segoe UI,Roboto,sans-serif;background:#f8fafc;padding:24px;color:#0f172a">
+  <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:28px">
+    <h1 style="font-size:20px;margin:0 0 12px">Restablece tu contraseña</h1>
+    <p style="margin:0 0 16px;line-height:1.5">Hola ${safeName}, recibimos una solicitud para cambiar tu contraseña en <strong>${appName}</strong>.</p>
+    <p style="margin:0 0 20px">
+      <a href="${resetUrl}" style="display:inline-block;background:#0d9488;color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600">
+        Restablecer contraseña
+      </a>
+    </p>
+    <p style="margin:0 0 8px;font-size:13px;color:#64748b;line-height:1.5">Este enlace vence en ${expiresInMinutes} minutos y es de un solo uso. Si el botón no funciona, copia esta URL:</p>
+    <p style="margin:0 0 16px;font-size:12px;word-break:break-all;color:#475569">${resetUrl}</p>
+    <p style="margin:0;font-size:12px;color:#94a3b8">Si no solicitaste este restablecimiento, ignora este mensaje.</p>
+  </div>
+</body>
+</html>`;
+  }
 }
 
 export const emailService = new EmailService();

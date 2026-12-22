@@ -49,10 +49,19 @@ export const ALLOWED_TIMEZONES = [
   'America/Lima',
   'America/Santiago',
   'America/Buenos_Aires',
+  'America/Guayaquil',
+  'America/Panama',
+  'America/Costa_Rica',
+  'America/Guatemala',
+  'America/Santo_Domingo',
+  'America/Montevideo',
+  'America/Caracas',
+  'America/New_York',
+  'Europe/Madrid',
   'UTC',
 ];
 
-export const ALLOWED_CURRENCIES = ['COP', 'USD', 'MXN', 'PEN', 'CLP', 'ARS'];
+export const ALLOWED_CURRENCIES = ['COP', 'USD', 'MXN', 'PEN', 'CLP', 'ARS', 'EUR'];
 
 export const ALLOWED_DATE_FORMATS = ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'];
 

@@ -1,5 +1,8 @@
 import User from '#modules/user/user.model.js';
 import Organization from '#modules/organization/organization.model.js';
+import Setting from '#modules/setting/setting.model.js';
+import { verificationTokenService } from '#services/verification/verificationToken.service.js';
+import { emailService } from '#services/email/email.service.js';
 import { passwordService } from '#modules/auth/password.service.js';
 import { refreshTokenService } from '#modules/auth/refreshToken.service.js';
 import { AUTH_AUDIT_ACTIONS, LOGIN_ELIGIBLE_USER_STATUSES } from '#modules/auth/constants.js';
@@ -186,8 +189,141 @@ export class AuthService {
     };
   }
 
-  async getAuthenticatedUser(userId) {
+async getAuthenticatedUser(userId) {
     return this.#buildUserResponse(userId);
+  }
+
+  /**
+   * Inicia recuperación de contraseña.
+   * Siempre responde con el mismo mensaje genérico para evitar enumeración de correos.
+   */
+  async forgotPassword({ email }, context = {}) {
+    const normalizedEmail = String(email ?? '').trim().toLowerCase();
+    const genericResponse = {
+      message:
+        'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.',
+    };
+
+    if (!normalizedEmail) {
+      return genericResponse;
+    }
+
+    const user = await User.findOne({ email: normalizedEmail })
+      .populate('roleId', 'name isPlatformRole')
+      .lean();
+
+    if (
+      !user ||
+      user.status === 'inactive' ||
+      user.roleId?.isPlatformRole ||
+      user.roleId?.name === 'super_admin' ||
+      !user.organizationId
+    ) {
+      return genericResponse;
+    }
+
+    const { token } = await verificationTokenService.createPasswordResetToken({
+      userId: user._id,
+      organizationId: user.organizationId,
+    });
+
+    try {
+      await emailService.sendPasswordResetEmail({
+        to: user.email,
+        token,
+        userName: user.firstName,
+      });
+    } catch (error) {
+      console.error('[AuthService] Error enviando correo de recuperación:', error?.message ?? error);
+    }
+
+    await auditService.log({
+      userId: user._id,
+      organizationId: user.organizationId,
+      module: 'auth',
+      action: AUTH_AUDIT_ACTIONS.PASSWORD_RESET_REQUESTED,
+      description: 'Solicitud de recuperación de contraseña',
+      ip: context.ip ?? null,
+      userAgent: context.userAgent ?? null,
+      resourceId: user._id,
+    });
+
+    return genericResponse;
+  }
+
+  /**
+   * Restablece la contraseña mediante token de un solo uso y revoca sesiones previas.
+   */
+  async resetPassword({ token, password }, context = {}) {
+    const tokenDoc = await verificationTokenService.consumePasswordResetToken(token);
+
+    const user = await User.findById(tokenDoc.userId).select('+password');
+    if (!user || user.status === 'inactive') {
+      throw new ApiError(400, 'El enlace de recuperación es inválido o ha expirado');
+    }
+
+    const hashed = await passwordService.hash(password);
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { password: hashed, passwordResetRequired: false } },
+    );
+
+    await refreshTokenService.revokeAllForUser(user._id);
+
+    await auditService.log({
+      userId: user._id,
+      organizationId: user.organizationId,
+      module: 'auth',
+      action: AUTH_AUDIT_ACTIONS.PASSWORD_RESET_COMPLETED,
+      description: 'Contraseña restablecida por enlace de recuperación',
+      ip: context.ip ?? null,
+      userAgent: context.userAgent ?? null,
+      resourceId: user._id,
+    });
+
+    return {
+      message: 'Contraseña restablecida correctamente. Ya puedes iniciar sesión.',
+    };
+  }
+
+  /**
+   * Cambia la contraseña del usuario autenticado verificando la actual.
+   */
+  async changePassword(userId, { currentPassword, newPassword }, context = {}) {
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      throw new ApiError(404, 'Usuario no encontrado');
+    }
+
+    const isCurrentValid = await passwordService.compare(currentPassword, user.password);
+    if (!isCurrentValid) {
+      throw new ApiError(400, 'La contraseña actual es incorrecta');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new ApiError(400, 'La nueva contraseña debe ser diferente a la actual');
+    }
+
+    const hashed = await passwordService.hash(newPassword);
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { password: hashed, passwordResetRequired: false } },
+    );
+
+    await auditService.log({
+      userId: user._id,
+      organizationId: user.organizationId,
+      module: 'auth',
+      action: AUTH_AUDIT_ACTIONS.PASSWORD_CHANGED,
+      description: 'Cambio de contraseña voluntario/obligatorio',
+      ip: context.ip ?? null,
+      userAgent: context.userAgent ?? null,
+      resourceId: user._id,
+    });
+
+    return {
+      message: 'Contraseña actualizada correctamente.',
+    };
   }
 
   async #assertUserCanLogin(user, context) {
@@ -249,11 +385,17 @@ export class AuthService {
     const access = await rbacService.resolveUserAccess(user);
 
     let organization = null;
+    let orgSetting = null;
 
     if (user.organizationId) {
-      organization = await Organization.findById(user.organizationId)
-        .select('name status city country isSetupComplete setupProgress')
-        .lean();
+      [organization, orgSetting] = await Promise.all([
+        Organization.findById(user.organizationId)
+          .select('name status city country isSetupComplete setupProgress')
+          .lean(),
+        Setting.findOne({ organizationId: user.organizationId })
+          .select('currency timezone dateFormat timeFormat')
+          .lean(),
+      ]);
     }
 
     let subscription = null;
@@ -274,7 +416,7 @@ export class AuthService {
       emailVerified: user.emailVerified,
       avatar: user.avatar,
       lastLoginAt: user.lastLoginAt,
-      passwordResetRequired: user.passwordResetRequired ?? false,
+      passwordResetRequired: Boolean(user.passwordResetRequired),
       role: {
         key: access.roleKey,
         name: access.roleKey,
@@ -290,6 +432,10 @@ export class AuthService {
             status: organization.status,
             city: organization.city,
             country: organization.country,
+            currency: orgSetting?.currency ?? 'COP',
+            timezone: orgSetting?.timezone ?? 'America/Bogota',
+            dateFormat: orgSetting?.dateFormat ?? 'DD/MM/YYYY',
+            timeFormat: orgSetting?.timeFormat ?? '24h',
             isSetupComplete: organization.isSetupComplete,
             setupProgress: organization.setupProgress,
             subscription,

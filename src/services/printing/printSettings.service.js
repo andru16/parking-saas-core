@@ -1,3 +1,4 @@
+import { getLocaleForCurrency } from '#utils/localeFormat.js';
 import Organization from '#modules/organization/organization.model.js';
 import { settingsService } from '#modules/systemSettings/settings.service.js';
 import { DEFAULT_PRINT_CONFIG } from './constants.js';
@@ -38,10 +39,11 @@ export class PrintSettingsService {
       },
       print,
       locale: {
-        currency: setting?.currency ?? 'COP',
-        timezone: setting?.timezone ?? 'America/Bogota',
-        dateFormat: setting?.dateFormat ?? 'DD/MM/YYYY',
-        timeFormat: setting?.timeFormat ?? '24h',
+        currency: setting?.currency || 'COP',
+        locale: getLocaleForCurrency(setting?.currency || 'COP'),
+        timezone: setting?.timezone || 'America/Bogota',
+        dateFormat: setting?.dateFormat || 'DD/MM/YYYY',
+        timeFormat: setting?.timeFormat || '24h',
       },
     };
   }

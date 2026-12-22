@@ -65,10 +65,33 @@ export const resetPasswordValidation = [
     .matches(PASSWORD_REGEX)
     .withMessage('La contraseña debe incluir mayúsculas, minúsculas y números'),
   body('confirmPassword')
-    .notEmpty()
-    .withMessage('La confirmación de contraseña es obligatoria')
+    .optional()
     .custom((value, { req }) => {
       if (value !== req.body.password) {
+        throw new Error('Las contraseñas no coinciden');
+      }
+      return true;
+    }),
+];
+
+/**
+ * Validaciones para cambio de contraseña autenticado.
+ */
+export const changePasswordValidation = [
+  body('currentPassword')
+    .notEmpty()
+    .withMessage('La contraseña actual es obligatoria'),
+  body('newPassword')
+    .notEmpty()
+    .withMessage('La nueva contraseña es obligatoria')
+    .isLength({ min: 8 })
+    .withMessage('La contraseña debe tener al menos 8 caracteres')
+    .matches(PASSWORD_REGEX)
+    .withMessage('La contraseña debe incluir mayúsculas, minúsculas y números'),
+  body('confirmPassword')
+    .optional()
+    .custom((value, { req }) => {
+      if (value !== req.body.newPassword) {
         throw new Error('Las contraseñas no coinciden');
       }
       return true;

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import User from '#modules/user/user.model.js';
 import OrganizationRole from '#modules/organizationRole/organizationRole.model.js';
 import { passwordService } from '#modules/auth/password.service.js';
@@ -189,7 +190,23 @@ export class OrgUsersService {
   }
 
   #generateTempPassword() {
-    return `Tmp-${Math.random().toString(36).slice(2, 10)}A1`;
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const all = upper + lower + digits;
+    const chars = [
+      upper[crypto.randomInt(upper.length)],
+      lower[crypto.randomInt(lower.length)],
+      digits[crypto.randomInt(digits.length)],
+    ];
+    for (let i = 0; i < 7; i += 1) {
+      chars.push(all[crypto.randomInt(all.length)]);
+    }
+    for (let i = chars.length - 1; i > 0; i -= 1) {
+      const j = crypto.randomInt(i + 1);
+      [chars[i], chars[j]] = [chars[j], chars[i]];
+    }
+    return `Tmp-${chars.join('')}`;
   }
 
   #toResponse(user) {

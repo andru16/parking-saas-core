@@ -124,6 +124,20 @@ const planSchema = new Schema(
       default: 'COP',
     },
 
+    /** Precio mensual opcional en USD para venta internacional */
+    priceUsd: {
+      type: Number,
+      min: [0, 'El precio en USD no puede ser negativo'],
+      default: null,
+    },
+
+    /** Precios opcionales por moneda (ej. { USD: { monthly: 15, annual: 144 } }) */
+    pricesByCurrency: {
+      type: Map,
+      of: Schema.Types.Mixed,
+      default: undefined,
+    },
+
     sortOrder: {
       type: Number,
       default: 0,

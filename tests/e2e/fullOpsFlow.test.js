@@ -34,7 +34,7 @@ describe('E2E — flujo completo de operación', () => {
     const t0 = Date.now();
 
     const signup = await registerOrganization({
-      organization: { name: `E2E Parking ${Date.now()}`, city: 'Medellín', country: 'CO' },
+      organization: { name: `E2E Parking ${Date.now()}`, city: 'Medellín', country: 'Colombia' },
     });
     expect(signup.res.status).toBeLessThan(300);
 
@@ -43,13 +43,13 @@ describe('E2E — flujo completo de operación', () => {
     const { category } = await seedOpsBasics(orgId);
 
     const roles = await getOrgRoles(orgId);
-    const cashierEmail = `e2e-cajero-${Date.now()}@test.local`;
+    const cashierEmail = `e2e-cajero-${Date.now()}@parkingsaas.co`;
     const userRes = await api()
       .post('/api/users')
       .set(authHeader(admin.token))
       .send({
         firstName: 'Cajero',
-        lastName: 'E2E',
+        lastName: 'Principal',
         email: cashierEmail,
         organizationRoleId: roles.cashier._id,
         password: 'Cashier1!',

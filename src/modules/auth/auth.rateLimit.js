@@ -66,3 +66,23 @@ export const apiRateLimiter = rateLimit({
   skip: () => !env.rateLimit.api.enabled,
   handler: jsonHandler('Demasiadas solicitudes. Intenta más tarde.'),
 });
+
+/** Solicitud de recuperación de contraseña — evita abuso de envío de correos. */
+export const forgotPasswordRateLimiter = rateLimit({
+  windowMs: env.rateLimit.forgotPassword.windowMs,
+  max: env.rateLimit.forgotPassword.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  handler: jsonHandler('Demasiadas solicitudes de recuperación. Intenta más tarde.'),
+});
+
+/** Restablecimiento de contraseña con token. */
+export const resetPasswordRateLimiter = rateLimit({
+  windowMs: env.rateLimit.resetPassword.windowMs,
+  max: env.rateLimit.resetPassword.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  handler: jsonHandler('Demasiados intentos de restablecimiento. Intenta más tarde.'),
+});

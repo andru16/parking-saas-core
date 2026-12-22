@@ -106,19 +106,12 @@ const env = {
     url: frontendUrl,
   },
 
-  /** Orígenes CORS adicionales (previews Vercel, dominios custom). Separados por coma. */
+  /** Orígenes CORS adicionales (dominios custom). Separados por coma. */
   cors: {
     extraOrigins: (process.env.CORS_ORIGINS ?? '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
-    /**
-     * Permitir cualquier https://*.vercel.app (previews).
-     * Default: true en Vercel. Desactivar con CORS_ALLOW_VERCEL_PREVIEWS=false.
-     */
-    allowVercelPreviews:
-      process.env.CORS_ALLOW_VERCEL_PREVIEWS === 'true' ||
-      (process.env.CORS_ALLOW_VERCEL_PREVIEWS !== 'false' && Boolean(process.env.VERCEL)),
   },
 
   jwt: {
@@ -171,6 +164,7 @@ const env = {
   },
 
   verificationTokenExpiresHours: parseInt(process.env.VERIFICATION_TOKEN_EXPIRES_HOURS ?? '24', 10),
+  passwordResetTokenExpiresMinutes: parseInt(process.env.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES ?? '60', 10),
 
   /** Proveedor de correo opcional (Resend). Sin key solo se registra el enlace en logs. */
   email: {
@@ -207,6 +201,14 @@ const env = {
     signup: {
       windowMs: parseInt(process.env.RATE_LIMIT_SIGNUP_WINDOW_MS ?? '3600000', 10),
       max: parseInt(process.env.RATE_LIMIT_SIGNUP_MAX ?? '5', 10),
+    },
+    forgotPassword: {
+      windowMs: parseInt(process.env.RATE_LIMIT_FORGOT_PASSWORD_WINDOW_MS ?? '900000', 10),
+      max: parseInt(process.env.RATE_LIMIT_FORGOT_PASSWORD_MAX ?? '5', 10),
+    },
+    resetPassword: {
+      windowMs: parseInt(process.env.RATE_LIMIT_RESET_PASSWORD_WINDOW_MS ?? '900000', 10),
+      max: parseInt(process.env.RATE_LIMIT_RESET_PASSWORD_MAX ?? '10', 10),
     },
     /** Techo global — desactivado por defecto; activar en producción. */
     api: {

@@ -26,6 +26,8 @@ router.get(
         plans,
         startingFrom,
         currency: 'COP',
+        supportedCurrencies: ['COP', 'USD'],
+        usdReferenceRate: Number(process.env.USD_REFERENCE_RATE ?? 4000),
       },
     });
   }),
