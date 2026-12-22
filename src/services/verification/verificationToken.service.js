@@ -167,6 +167,60 @@ export class VerificationTokenService {
 
     return generic;
   }
+
+  /**
+   * Crea y persiste un token de restablecimiento de contraseña (60 min por defecto).
+   * Invalida tokens previos no usados del mismo tipo.
+   * @returns {Promise<{ token: string, expiresAt: Date }>}
+   */
+  async createPasswordResetToken({
+    userId,
+    organizationId,
+    expiresInMinutes = env.passwordResetTokenExpiresMinutes ?? 60,
+  }) {
+    const { token, tokenHash } = generateSecureToken();
+    const expiresAt = new Date(Date.now() + expiresInMinutes * 60_000);
+
+    await VerificationToken.updateMany(
+      { userId, type: 'password_reset', usedAt: null },
+      { $set: { usedAt: new Date() } },
+    );
+
+    await VerificationToken.create({
+      userId,
+      organizationId,
+      tokenHash,
+      type: 'password_reset',
+      expiresAt,
+    });
+
+    return { token, expiresAt };
+  }
+
+  /**
+   * Valida y consume un token de restablecimiento de contraseña en un solo uso.
+   */
+  async consumePasswordResetToken(rawToken) {
+    const token = String(rawToken ?? '').trim();
+    if (!token || token.length < 20) {
+      throw new ApiError(400, 'El enlace de recuperación es inválido o ha expirado');
+    }
+
+    const tokenHash = hashToken(token);
+    const record = await VerificationToken.findOne({
+      tokenHash,
+      type: 'password_reset',
+    });
+
+    if (!record || record.usedAt || record.expiresAt.getTime() < Date.now()) {
+      throw new ApiError(400, 'El enlace de recuperación es inválido o ha expirado');
+    }
+
+    record.usedAt = new Date();
+    await record.save();
+
+    return record;
+  }
 }
 
 export const verificationTokenService = new VerificationTokenService();

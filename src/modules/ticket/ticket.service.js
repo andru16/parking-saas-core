@@ -196,14 +196,18 @@ export class TicketService {
       let categoryId = payload.vehicleCategoryId;
 
       if (!categoryId && payload.plate) {
-        const activeCategories = await VehicleCategory.find({
-          organizationId,
-          isActive: true,
-        })
-          .select('name icon')
-          .lean();
+        const Organization = (await import('#modules/organization/organization.model.js')).default;
+        const Setting = (await import('#modules/setting/setting.model.js')).default;
+        const [activeCategories, orgDoc, settingDoc] = await Promise.all([
+          VehicleCategory.find({ organizationId, isActive: true }).select('name icon').lean(),
+          Organization.findById(organizationId).select('country').lean(),
+          Setting.findOne({ organizationId }).select('currency').lean(),
+        ]);
 
-        const resolved = resolveCategoryFromPlate(payload.plate, activeCategories);
+        const resolved = resolveCategoryFromPlate(payload.plate, activeCategories, {
+          country: orgDoc?.country ?? null,
+          currency: settingDoc?.currency ?? null,
+        });
         if (resolved.message && resolved.reason === 'plate_kind_mismatch') {
           throw new ApiError(400, resolved.message);
         }

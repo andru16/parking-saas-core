@@ -33,6 +33,7 @@ export const AUTH_ROUTES = Object.freeze({
   REFRESH: '/refresh',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
+  CHANGE_PASSWORD: '/change-password',
   ME: '/me',
 });
 
@@ -41,6 +42,9 @@ export const AUTH_AUDIT_ACTIONS = Object.freeze({
   LOGIN_FAILED: 'login_failed',
   LOGOUT: 'logout',
   REFRESH: 'refresh_token',
+  PASSWORD_RESET_REQUESTED: 'password_reset_requested',
+  PASSWORD_RESET_COMPLETED: 'password_reset_completed',
+  PASSWORD_CHANGED: 'password_changed',
 });
 
 /** Estados de usuario que permiten sesión activa (requiere correo verificado + status active). */

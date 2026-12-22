@@ -11,6 +11,7 @@ import OrganizationRole from '#modules/organizationRole/organizationRole.model.j
 import ParkingMembership from '#modules/parkingMembership/parkingMembership.model.js';
 import Member from '#modules/member/member.model.js';
 import Vehicle from '#modules/vehicle/vehicle.model.js';
+import User from '#modules/user/user.model.js';
 
 export const UA = 'ParkingSaaS-TestSuite/1.0';
 
@@ -46,24 +47,35 @@ export function api() {
 export async function registerOrganization(overrides = {}) {
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const body = {
+    formStartedAt: Date.now() - 5000,
+    consents: {
+      privacyPolicyAccepted: true,
+      ...(overrides.consents ?? {}),
+    },
     admin: {
-      firstName: 'Admin',
-      lastName: 'Test',
-      email: `admin-${suffix}@test.local`,
+      firstName: 'Carlos',
+      lastName: 'Ramirez',
+      email: `admin-${suffix}@parkingsaas.co`,
       password: 'Password1!',
       confirmPassword: 'Password1!',
       ...(overrides.admin ?? {}),
     },
     organization: {
-      name: `Org ${suffix}`,
+      name: `Parqueadero Central ${suffix}`,
       city: 'Bogotá',
-      country: 'CO',
+      country: 'Colombia',
       phone: '3001234567',
       ...(overrides.organization ?? {}),
     },
   };
 
   const res = await api().post('/api/signup/register').set('User-Agent', UA).send(body);
+  if (res.status === 201 && !overrides.keepUnverified) {
+    await User.updateOne(
+      { email: body.admin.email.toLowerCase() },
+      { $set: { emailVerified: true, status: 'active' } },
+    );
+  }
   return { res, body, email: body.admin.email, password: body.admin.password };
 }
 
@@ -71,7 +83,7 @@ export async function login(email, password) {
   const res = await api()
     .post('/api/auth/login')
     .set('User-Agent', UA)
-    .send({ email, password });
+    .send({ email, password, formStartedAt: Date.now() - 5000 });
   return res;
 }
 
@@ -99,6 +111,7 @@ export async function loginSuperAdmin() {
     .send({
       email: process.env.SUPER_ADMIN_EMAIL,
       password: process.env.SUPER_ADMIN_PASSWORD,
+      formStartedAt: Date.now() - 5000,
     });
   if (res.status !== 200) {
     throw new Error(`SA login falló (${res.status}): ${JSON.stringify(res.body)}`);

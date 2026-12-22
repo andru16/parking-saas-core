@@ -24,3 +24,5 @@ process.env.SUPER_ADMIN_EMAIL ??= 'superadmin@parkingsaas.test';
 process.env.SUPER_ADMIN_PASSWORD ??= 'SuperAdminTest1!';
 process.env.BACKUP_SCHEDULER_ENABLED = 'false';
 process.env.SUBSCRIPTION_SCHEDULER_ENABLED = 'false';
+
+process.env.RESEND_API_KEY = '';

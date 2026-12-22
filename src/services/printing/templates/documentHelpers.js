@@ -1,4 +1,10 @@
 import { typeLabel } from '../constants.js';
+import {
+  formatCurrency,
+  formatDateInTz,
+  formatDateTimeInTz,
+  formatTimeInTz,
+} from '#utils/localeFormat.js';
 
 /**
  * Helpers compartidos de plantillas de impresión.
@@ -6,46 +12,33 @@ import { typeLabel } from '../constants.js';
  */
 
 export function formatDateTime(value, locale = {}) {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleString('es-CO', {
-    timeZone: locale.timezone || 'America/Bogota',
-    dateStyle: 'short',
-    timeStyle: 'short',
-    hour12: locale.timeFormat === '12h',
+  return formatDateTimeInTz(value, {
+    timezone: locale.timezone,
+    currency: locale.currency,
+    locale: locale.locale,
+    timeFormat: locale.timeFormat,
   });
 }
 
 export function formatDate(value, locale = {}) {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleDateString('es-CO', {
-    timeZone: locale.timezone || 'America/Bogota',
+  return formatDateInTz(value, {
+    timezone: locale.timezone,
+    currency: locale.currency,
+    locale: locale.locale,
   });
 }
 
 export function formatTime(value, locale = {}) {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  return date.toLocaleTimeString('es-CO', {
-    timeZone: locale.timezone || 'America/Bogota',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: locale.timeFormat === '12h',
+  return formatTimeInTz(value, {
+    timezone: locale.timezone,
+    currency: locale.currency,
+    locale: locale.locale,
+    timeFormat: locale.timeFormat,
   });
 }
 
-export function formatMoney(amount, currency = 'COP') {
-  const value = Number(amount) || 0;
-  try {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 0,
-    }).format(value);
-  } catch {
-    return `$${value.toLocaleString('es-CO')}`;
-  }
+export function formatMoney(amount, currency = 'COP', localeCode) {
+  return formatCurrency(amount, { currency, locale: localeCode });
 }
 
 export function userName(user) {

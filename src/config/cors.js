@@ -1,67 +1,74 @@
 import env from '#config/env.js';
 
 const LOCALHOST_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-/** Deployments y previews de Vercel (incl. team URLs largas). */
-const VERCEL_APP_ORIGIN_PATTERN = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
-/** Frontends de este proyecto en Vercel (producción + previews). */
-const PARKING_SAAS_CLIENT_ORIGIN_PATTERN =
-  /^https:\/\/parking-saas-client[a-z0-9-]*\.vercel\.app$/i;
 
 /**
- * Orígenes fijos de despliegue.
- * Nota: https://parking-saas-core.vercel.app es el API; el Origin del navegador
- * suele ser el client, pero se incluye por si se usa same-stack / tools.
+ * Origen por defecto de producción del cliente (mientras se conecta dominio propio).
  */
-const DEPLOYMENT_ORIGINS = [
-  'https://parking-saas-core.vercel.app',
+export const DEFAULT_PRODUCTION_ORIGINS = Object.freeze([
   'https://parking-saas-client.vercel.app',
-];
+]);
 
 /** Normaliza orígenes para comparar sin barra final ni espacios. */
-const normalizeOrigin = (value) => {
+export const normalizeOrigin = (value) => {
   if (!value || typeof value !== 'string') return '';
   return value.trim().replace(/\/+$/, '');
 };
 
 /**
- * Orígenes permitidos: FRONTEND_URL / CLIENT_URL + despliegue + CORS_ORIGINS + localhost.
+ * Orígenes permitidos explícitamente:
+ * - FRONTEND_URL / CLIENT_URL
+ * - CORS_ORIGINS (lista opcional separada por comas)
+ * - https://parking-saas-client.vercel.app
+ * - localhost / 127.0.0.1 SOLO cuando NODE_ENV !== 'production'
  */
-export const getAllowedOrigins = () => {
+export const getAllowedOrigins = ({
+  frontendUrl = env.client.url,
+  extraOrigins = env.cors.extraOrigins,
+  isProduction = process.env.NODE_ENV === 'production',
+} = {}) => {
   const set = new Set();
 
-  const primary = normalizeOrigin(env.client.url);
+  const primary = normalizeOrigin(frontendUrl);
   if (primary) set.add(primary);
 
-  const appUrl = normalizeOrigin(env.app.url);
-  if (appUrl) set.add(appUrl);
-
-  for (const origin of DEPLOYMENT_ORIGINS) {
-    set.add(origin);
+  for (const origin of DEFAULT_PRODUCTION_ORIGINS) {
+    set.add(normalizeOrigin(origin));
   }
 
-  set.add('http://localhost:5173');
-  set.add('http://127.0.0.1:5173');
-
-  for (const origin of env.cors.extraOrigins) {
+  for (const origin of extraOrigins ?? []) {
     const normalized = normalizeOrigin(origin);
     if (normalized) set.add(normalized);
+  }
+
+  if (!isProduction) {
+    set.add('http://localhost:5173');
+    set.add('http://127.0.0.1:5173');
   }
 
   return set;
 };
 
-const isAllowedOrigin = (origin) => {
+/**
+ * Evalúa si un Origin está autorizado.
+ * Nunca acepta wildcards *.vercel.app.
+ */
+export const isAllowedOrigin = (
+  origin,
+  {
+    frontendUrl = env.client.url,
+    extraOrigins = env.cors.extraOrigins,
+    isProduction = process.env.NODE_ENV === 'production',
+  } = {},
+) => {
   const normalized = normalizeOrigin(origin);
   if (!normalized) return true;
 
-  if (getAllowedOrigins().has(normalized)) return true;
+  if (getAllowedOrigins({ frontendUrl, extraOrigins, isProduction }).has(normalized)) {
+    return true;
+  }
 
-  if (PARKING_SAAS_CLIENT_ORIGIN_PATTERN.test(normalized)) return true;
-
-  if (env.isDevelopment && LOCALHOST_ORIGIN_PATTERN.test(normalized)) return true;
-
-  // Previews / deployments *.vercel.app
-  if (env.cors.allowVercelPreviews && VERCEL_APP_ORIGIN_PATTERN.test(normalized)) {
+  if (!isProduction && LOCALHOST_ORIGIN_PATTERN.test(normalized)) {
     return true;
   }
 
@@ -69,7 +76,7 @@ const isAllowedOrigin = (origin) => {
 };
 
 /**
- * CORS para API cross-origin (client Vercel ↔ API Vercel) con credentials.
+ * CORS estricto para API cross-origin con credentials.
  */
 export const corsOptions = {
   origin(origin, callback) {

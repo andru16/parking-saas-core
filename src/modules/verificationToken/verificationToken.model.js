@@ -32,7 +32,7 @@ const verificationTokenSchema = new Schema(
     type: {
       type: String,
       enum: {
-        values: ['email_verification'],
+        values: ['email_verification', 'password_reset'],
         message: 'Tipo de token inválido: {VALUE}',
       },
       default: 'email_verification',

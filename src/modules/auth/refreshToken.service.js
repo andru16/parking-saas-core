@@ -174,6 +174,16 @@ export class RefreshTokenService {
       { $set: { revokedAt: new Date() } },
     );
   }
+
+  /**
+   * Revoca todos los refresh tokens activos de un usuario (p. ej. al restablecer contraseña).
+   */
+  async revokeAllForUser(userId) {
+    await RefreshToken.updateMany(
+      { userId, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+  }
 }
 
 export const refreshTokenService = new RefreshTokenService();

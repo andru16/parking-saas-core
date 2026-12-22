@@ -373,6 +373,10 @@ export class PlanService {
       pricing,
       billingCycles,
       currency: (payload.currency || 'COP').toUpperCase(),
+      ...(payload.priceUsd !== undefined
+        ? { priceUsd: payload.priceUsd === null || payload.priceUsd === '' ? null : Number(payload.priceUsd) }
+        : {}),
+      ...(payload.pricesByCurrency !== undefined ? { pricesByCurrency: payload.pricesByCurrency } : {}),
       sortOrder: Number(payload.sortOrder ?? 0),
       color: payload.color || '#0f766e',
       icon: {
@@ -453,6 +457,11 @@ export class PlanService {
       pricing,
       billingCycles,
       currency: plan.currency ?? 'COP',
+      priceUsd: plan.priceUsd ?? null,
+      pricesByCurrency:
+        plan.pricesByCurrency instanceof Map
+          ? Object.fromEntries(plan.pricesByCurrency)
+          : plan.pricesByCurrency ?? null,
       sortOrder: plan.sortOrder ?? 0,
       color: plan.color ?? '#0f766e',
       icon: plan.icon ?? { name: null, url: null },
