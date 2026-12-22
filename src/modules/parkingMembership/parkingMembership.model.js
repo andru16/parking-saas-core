@@ -24,6 +24,19 @@ const parkingMembershipSchema = new Schema(
       ref: 'Vehicle',
       required: [true, 'El vehículo es obligatorio'],
     },
+    /**
+     * Agrupa membresías creadas juntas para el mismo cliente.
+     * Documentos legacy sin groupId siguen siendo válidos (1 vehículo).
+     */
+    groupId: {
+      type: Schema.Types.ObjectId,
+      default: null,
+    },
+    /** Plan de Settings (`membershipConfig.plans._id`) usado al crear/renovar. */
+    planId: {
+      type: Schema.Types.ObjectId,
+      default: null,
+    },
     /** Tipo / plan comercial (texto libre o nombre del plan de Settings). */
     membershipType: {
       type: String,
@@ -89,6 +102,7 @@ parkingMembershipSchema.index({ organizationId: 1, status: 1 });
 parkingMembershipSchema.index({ organizationId: 1, memberId: 1 });
 parkingMembershipSchema.index({ organizationId: 1, vehicleId: 1, status: 1 });
 parkingMembershipSchema.index({ organizationId: 1, endDate: 1 });
+parkingMembershipSchema.index({ organizationId: 1, groupId: 1 });
 parkingMembershipSchema.index(
   { organizationId: 1, vehicleId: 1 },
   {

@@ -22,6 +22,7 @@ router.get(
     query('search').optional().isString().trim(),
     query('status').optional().isIn(['active', 'inactive']),
     query('presence').optional().isIn(['inside', 'outside']),
+    query('memberId').optional().isMongoId(),
   ]),
   controller.list,
 );

@@ -75,6 +75,7 @@ export class PrintService {
       userId = null,
       operator = null,
       recordJob = true,
+      scope = null,
     } = {},
   ) {
     const document = await printDocumentFactory.buildMembership(
@@ -82,6 +83,7 @@ export class PrintService {
       membershipId,
       type,
       operator,
+      { scope },
     );
     return this.#finalize(organizationId, document, {
       format,

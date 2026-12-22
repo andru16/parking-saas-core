@@ -21,6 +21,7 @@ export const documentQueryValidation = [
   query('type').optional().isIn([...PRINTABLE_TYPES]),
   query('format').optional().isIn(['html', 'text', 'pdf', 'escpos']),
   query('adapter').optional().isIn(['browser', 'escpos', 'pdf', 'text', 'bluetooth', 'lan', 'usb']),
+  query('scope').optional().isIn(['group', 'single']),
 ];
 
 export const previewValidation = [

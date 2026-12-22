@@ -12,7 +12,10 @@ import {
   createMembershipPaymentValidation,
   createMembershipValidation,
   listMembershipsValidation,
+  listPaymentsValidation,
+  membershipGroupIdParam,
   membershipIdParam,
+  pricingQueryValidation,
   renewMembershipValidation,
   statusMembershipValidation,
   updateMembershipValidation,
@@ -25,6 +28,7 @@ router.use(authenticate, requireActiveOrganization, requirePlanFeature('membersh
 router.get(
   '/payments',
   requirePermission(PERMISSIONS.MEMBERSHIPS_MANAGE, PERMISSIONS.PAYMENTS_VIEW),
+  validate(listPaymentsValidation),
   controller.listPayments,
 );
 router.post(
@@ -32,6 +36,26 @@ router.post(
   requirePermission(PERMISSIONS.MEMBERSHIPS_MANAGE, PERMISSIONS.PAYMENTS_COLLECT),
   validate(createMembershipPaymentValidation),
   controller.createPayment,
+);
+
+router.get(
+  '/pricing',
+  requirePermission(PERMISSIONS.MEMBERSHIPS_MANAGE),
+  validate(pricingQueryValidation),
+  controller.previewPricing,
+);
+
+router.get(
+  '/groups/:groupId',
+  requirePermission(PERMISSIONS.MEMBERSHIPS_MANAGE),
+  validate(membershipGroupIdParam),
+  controller.getGroup,
+);
+router.post(
+  '/groups/:groupId/renew',
+  requirePermission(PERMISSIONS.MEMBERSHIPS_MANAGE),
+  validate([...membershipGroupIdParam, ...renewMembershipValidation]),
+  controller.renewGroup,
 );
 
 router.get(

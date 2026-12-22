@@ -31,6 +31,8 @@ export const MEMBERSHIP_AUDIT = Object.freeze({
   RENEWED: 'membership_renewed',
   USED: 'membership_used',
   PAYMENT_RECORDED: 'membership_payment_recorded',
+  GROUP_CREATED: 'membership_group_created',
+  GROUP_RENEWED: 'membership_group_renewed',
 });
 
 export const VEHICLE_AUDIT = Object.freeze({

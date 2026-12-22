@@ -9,8 +9,21 @@ export const list = catchAsync(async (req, res) => {
   sendSuccess(res, { data: result });
 });
 
+export const previewPricing = catchAsync(async (req, res) => {
+  const data = await parkingMembershipsService.previewPricing(req.auth.organizationId, req.query);
+  sendSuccess(res, { data });
+});
+
 export const getOne = catchAsync(async (req, res) => {
   const data = await parkingMembershipsService.getById(req.auth.organizationId, req.params.id);
+  sendSuccess(res, { data });
+});
+
+export const getGroup = catchAsync(async (req, res) => {
+  const data = await parkingMembershipsService.getGroup(
+    req.auth.organizationId,
+    req.params.groupId,
+  );
   sendSuccess(res, { data });
 });
 
@@ -55,6 +68,17 @@ export const renew = catchAsync(async (req, res) => {
     audit(req),
   );
   sendSuccess(res, { message: 'Membresía renovada', data });
+});
+
+export const renewGroup = catchAsync(async (req, res) => {
+  const data = await parkingMembershipsService.renewGroup(
+    req.auth.organizationId,
+    req.auth.userId,
+    req.params.groupId,
+    req.body,
+    audit(req),
+  );
+  sendSuccess(res, { message: 'Grupo de membresías renovado', data });
 });
 
 export const listPayments = catchAsync(async (req, res) => {
