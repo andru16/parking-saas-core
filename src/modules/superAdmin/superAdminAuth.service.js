@@ -6,6 +6,11 @@ import { tokenService } from '#modules/auth/token.service.js';
 import { LOGIN_ELIGIBLE_USER_STATUSES, ROLES } from '#modules/auth/constants.js';
 import { hashToken } from '#services/verification/verificationToken.service.js';
 import { auditService } from '#services/audit/audit.service.js';
+import { canRecoverConcurrentRotation } from '#modules/auth/refreshRotation.js';
+import {
+  buildClearRefreshCookieOptions,
+  buildRefreshCookieOptions,
+} from '#modules/auth/cookieOptions.js';
 import { ApiError } from '#utils/ApiError.js';
 import env from '#config/env.js';
 import {
@@ -22,13 +27,7 @@ import {
  */
 export class SuperAdminAuthService {
   getAdminCookieOptions() {
-    return {
-      httpOnly: env.cookies.httpOnly,
-      secure: env.cookies.secure,
-      sameSite: env.cookies.sameSite,
-      path: env.adminCookies.path,
-      domain: env.cookies.domain || undefined,
-    };
+    return buildRefreshCookieOptions(env.adminCookies.path);
   }
 
   setRefreshCookie(res, refreshToken) {
@@ -39,10 +38,10 @@ export class SuperAdminAuthService {
   }
 
   clearRefreshCookie(res) {
-    res.clearCookie(ADMIN_COOKIE_NAMES.REFRESH_TOKEN, {
-      path: env.adminCookies.path,
-      domain: env.cookies.domain || undefined,
-    });
+    res.clearCookie(
+      ADMIN_COOKIE_NAMES.REFRESH_TOKEN,
+      buildClearRefreshCookieOptions(env.adminCookies.path),
+    );
   }
 
   extractRefreshToken(req) {
@@ -127,10 +126,7 @@ export class SuperAdminAuthService {
     if (refreshToken) {
       try {
         const payload = tokenService.verifyRefreshToken(refreshToken);
-        await RefreshToken.updateOne(
-          { jti: payload.jti },
-          { $set: { revokedAt: new Date() } },
-        );
+        await RefreshToken.updateOne({ jti: payload.jti }, { $set: { revokedAt: new Date() } });
       } catch {
         // ignore invalid token on logout
       }
@@ -161,44 +157,25 @@ export class SuperAdminAuthService {
     const tokenHash = hashToken(refreshToken);
     const stored = await RefreshToken.findOne({ jti: payload.jti });
 
-    if (!stored || stored.revokedAt || stored.tokenHash !== tokenHash) {
-      if (stored?.familyId) {
-        await RefreshToken.updateMany(
-          { familyId: stored.familyId, revokedAt: null },
-          { $set: { revokedAt: new Date() } },
-        );
-      }
+    if (!stored) {
       throw new ApiError(401, 'Sesión inválida');
+    }
+
+    if (stored.tokenHash !== tokenHash) {
+      await this.#revokeFamily(stored.familyId);
+      throw new ApiError(401, 'Sesión inválida');
+    }
+
+    if (stored.revokedAt) {
+      return this.#handleRevokedRefresh(stored, context);
     }
 
     if (stored.expiresAt < new Date()) {
       throw new ApiError(401, 'Sesión expirada');
     }
 
-    const user = await User.findById(stored.userId).populate(
-      'roleId',
-      'name displayName isPlatformRole permissions isActive',
-    );
-
-    if (
-      !user ||
-      !LOGIN_ELIGIBLE_USER_STATUSES.includes(user.status) ||
-      !user.roleId?.isPlatformRole
-    ) {
-      throw new ApiError(401, 'Usuario no autorizado');
-    }
-
-    stored.revokedAt = new Date();
-    await stored.save();
-
-    const session = await this.#createSession(user, context, stored.familyId);
-
-    return {
-      accessToken: session.accessToken,
-      expiresIn: session.expiresIn,
-      refreshToken: session.refreshToken,
-      user: this.#toUserResponse(user),
-    };
+    const user = await this.#loadPlatformUser(stored.userId);
+    return this.#rotateActiveSession(stored, user, context);
   }
 
   async me(userId) {
@@ -212,8 +189,89 @@ export class SuperAdminAuthService {
     return this.#toUserResponse(user);
   }
 
-  async #createSession(user, context, familyId = crypto.randomUUID()) {
-    const jti = crypto.randomUUID();
+  async #handleRevokedRefresh(stored, context) {
+    const recovered = await this.#recoverConcurrentRotation(stored, context);
+    if (recovered) return recovered;
+
+    await this.#revokeFamily(stored.familyId);
+    throw new ApiError(401, 'Sesión inválida');
+  }
+
+  async #recoverConcurrentRotation(stored, context) {
+    const allowed = await canRecoverConcurrentRotation(stored);
+    if (!allowed) return null;
+
+    const user = await this.#loadPlatformUser(stored.userId);
+    const session = await this.#createSession(user, context, stored.familyId);
+
+    return {
+      accessToken: session.accessToken,
+      expiresIn: session.expiresIn,
+      refreshToken: session.refreshToken,
+      user: this.#toUserResponse(user),
+    };
+  }
+
+  async #rotateActiveSession(stored, user, context) {
+    const newJti = crypto.randomUUID();
+    const claimed = await RefreshToken.findOneAndUpdate(
+      {
+        _id: stored._id,
+        revokedAt: null,
+        tokenHash: stored.tokenHash,
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+          replacedByJti: newJti,
+        },
+      },
+      { returnDocument: 'before' },
+    );
+
+    if (!claimed) {
+      const latest = await RefreshToken.findById(stored._id);
+      if (latest?.revokedAt) {
+        return this.#handleRevokedRefresh(latest, context);
+      }
+      throw new ApiError(401, 'Sesión inválida');
+    }
+
+    const session = await this.#createSession(user, context, stored.familyId, newJti);
+
+    return {
+      accessToken: session.accessToken,
+      expiresIn: session.expiresIn,
+      refreshToken: session.refreshToken,
+      user: this.#toUserResponse(user),
+    };
+  }
+
+  async #loadPlatformUser(userId) {
+    const user = await User.findById(userId).populate(
+      'roleId',
+      'name displayName isPlatformRole permissions isActive',
+    );
+
+    if (
+      !user ||
+      !LOGIN_ELIGIBLE_USER_STATUSES.includes(user.status) ||
+      !user.roleId?.isPlatformRole
+    ) {
+      throw new ApiError(401, 'Usuario no autorizado');
+    }
+
+    return user;
+  }
+
+  async #revokeFamily(familyId) {
+    await RefreshToken.updateMany(
+      { familyId, revokedAt: null },
+      { $set: { revokedAt: new Date() } },
+    );
+  }
+
+  async #createSession(user, context, familyId = crypto.randomUUID(), jti = crypto.randomUUID()) {
     const roleName = user.roleId.name;
 
     const refreshToken = tokenService.signRefreshToken({
