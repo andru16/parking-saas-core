@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import env from '#config/env.js';
 import { ApiError } from '#utils/ApiError.js';
 import { AUTH_COOKIE_NAMES, AUTH_TOKEN_TYPES } from './constants.js';
+import { buildClearRefreshCookieOptions, buildRefreshCookieOptions } from './cookieOptions.js';
 
 /**
  * Servicio de generación y validación de JWT (access + refresh).
@@ -52,13 +53,7 @@ export class TokenService {
   }
 
   getCookieOptions() {
-    return {
-      httpOnly: env.cookies.httpOnly,
-      secure: env.cookies.secure,
-      sameSite: env.cookies.sameSite,
-      path: env.cookies.path,
-      domain: env.cookies.domain || undefined,
-    };
+    return buildRefreshCookieOptions(env.cookies.path);
   }
 
   setRefreshCookie(res, refreshToken) {
@@ -69,10 +64,10 @@ export class TokenService {
   }
 
   clearRefreshCookie(res) {
-    res.clearCookie(AUTH_COOKIE_NAMES.REFRESH_TOKEN, {
-      path: env.cookies.path,
-      domain: env.cookies.domain || undefined,
-    });
+    res.clearCookie(
+      AUTH_COOKIE_NAMES.REFRESH_TOKEN,
+      buildClearRefreshCookieOptions(env.cookies.path),
+    );
   }
 
   extractAccessToken(req) {

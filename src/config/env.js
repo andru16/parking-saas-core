@@ -27,6 +27,12 @@ const DEV_SECRET_MARKERS = [
   'change-this-refresh-secret-in-production',
 ];
 
+const parseNonNegativeInt = (value, fallback) => {
+  const parsed = parseInt(value ?? String(fallback), 10);
+  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
+  return parsed;
+};
+
 const resolveFrontendUrl = () => {
   const raw =
     process.env.FRONTEND_URL?.trim() ||
@@ -119,6 +125,14 @@ const env = {
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'dev-refresh-secret-change-me',
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRES ?? '15m',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES ?? '7d',
+    /**
+     * Gracia para reuso concurrente de un refresh token recién rotado (ms).
+     * Evita cerrar sesión en todas las pestañas cuando dos refresh llegan juntos.
+     */
+    refreshRotationGraceMs: parseNonNegativeInt(
+      process.env.REFRESH_TOKEN_ROTATION_GRACE_MS,
+      15_000,
+    ),
   },
 
   superAdmin: {
